@@ -1,0 +1,91 @@
+
+import streamlit as st
+from openai import OpenAI  # 使用 OpenAI 库，但可以连接到 DeepSeek
+
+# --- 1. 页面基础配置 ---
+st.set_page_config(
+    page_title="AI 语言分析器",
+    page_icon="🤖",
+    layout="wide"
+)
+st.title("🤖 AI 语言分析器")
+st.caption("基于 DeepSeek-Chat 模型")
+
+# --- 2. 设置 API 客户端 ---
+# 从 st.secrets 安全地获取 API 密钥
+try:
+    api_key = st.secrets["sk-9ad765a52fdd4323956e0669c7f6cc68"]
+except (KeyError, FileNotFoundError):
+    st.error("错误：未找到 DEEPSEEK_API_KEY。请将其添加到你的 st.secrets 中。")
+    st.stop()
+
+# 初始化客户端，指向 DeepSeek API
+# 注意：我们使用 OpenAI 的库，但通过 base_url 将其指向 DeepSeek
+client = OpenAI(
+    api_key='sk-9ad765a52fdd4323956e0669c7f6cc68',
+    base_url="https://api.deepseek.com/v1"  # 这是 DeepSeek 的 API 端点
+)
+
+# --- 3. 定义 AI 分析提示词 (System Prompt) ---
+SYSTEM_PROMPT = """
+你是一位专业的语言分析专家和编辑。
+你的任务是分析用户提供的文本，并从以下四个方面给出清晰、简洁的反馈：
+
+1.  **语言水平**：评估文本的复杂度、词汇量和专业程度 (例如：初级、中级、高级、专业级)。
+2.  **情感分析**：判断文本的主要情感 (例如：积极、消极、中立、焦虑、兴奋等)。
+3.  **核心摘要**：用一句话总结文本的核心观点。
+4.  **修改建议**：提供 2-3 条具体的语法、用词或风格上的修改建议，以提高文本质量。
+
+请直接返回你的分析结果，使用 Markdown 格式化，标题使用粗体。
+"""
+
+
+# --- 4. 定义分析函数 ---
+def analyze_text(text_to_analyze):
+    """
+    调用 AI API 来分析文本。
+    """
+    try:
+        # 使用 v1.0+ 的 API 调用方式：client.chat.completions.create
+        response = client.chat.completions.create(
+            model="deepseek-chat",  # 使用你指定的模型
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": text_to_analyze}
+            ],
+            temperature=0.7,
+        )
+        # 提取 AI 的回复内容
+        analysis_result = response.choices[0].message.content
+        return analysis_result
+
+    except Exception as e:
+        st.error(f"API 调用失败：{e}")
+        return None
+
+
+# --- 5. Streamlit 界面元素 ---
+st.subheader("请输入你要分析的文本：")
+
+# 创建一个文本输入区域
+user_text = st.text_area("在此处输入文本", height=200, placeholder="例如：今天天气真好，我打算出去散步...")
+
+# 创建一个分析按钮
+analyze_button = st.button("开始分析", type="primary")
+
+# --- 6. 运行逻辑 ---
+if analyze_button:
+    # 检查用户是否输入了内容
+    if user_text:
+        # 显示加载动画，直到分析完成
+        with st.spinner("AI 正在分析中，请稍候..."):
+            analysis_result = analyze_text(user_text)
+
+        # 如果成功获取到结果
+        if analysis_result:
+            st.success("分析完成！")
+            st.markdown("---")
+            st.subheader("分析结果：")
+            st.markdown(analysis_result)  # 使用 markdown 显示格式化的结果
+    else:
+        st.warning("请输入一些文本后再点击分析。")
